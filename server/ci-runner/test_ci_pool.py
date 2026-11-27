@@ -2496,8 +2496,17 @@ class JobStartedCheckTests(unittest.TestCase):
 
     def test_the_build_refuses_a_trusted_list_that_is_empty_or_not_logins(self):
         start, end = 'read -ra actors <<<"$TRUSTED_ACTORS"\n[[', 'alias="ci-pool-$kind"'
-        self.assertIn('TRUSTED_ACTORS="${TRUSTED_ACTORS:-Cazy00 MontaDev-sys workspace-executor-2eaa[bot] '
-                      'workspace-worker-9081[bot]}"', self.image)
+        # No default list (v2.19.12): the host names its own accounts, and a build that names none is refused.
+        default = 'TRUSTED_ACTORS="${TRUSTED_ACTORS:-}"\n'
+        self.assertEqual(self.image.count(default), 1)
+        code = "\n".join(line for line in self.image.splitlines() if not line.lstrip().startswith("#"))
+        for login in ("Cazy00", "MontaDev-sys", "workspace-executor", "workspace-worker"):
+            self.assertNotIn(login, code)
+        part = self.image[self.image.index(start):self.image.index(end)]
+        r = subprocess.run([BASH, "-c", "set -euo pipefail\n" + default + part], env={"PATH": os.environ["PATH"]},
+                           capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("TRUSTED_ACTORS names no account", r.stderr)
         for good in ("Cazy00 MontaDev-sys workspace-executor-2eaa[bot] workspace-worker-9081[bot]", "one", "a-b  c1"):
             with self.subTest(good=good):
                 self.assertEqual(self.build_part(start, end, {"TRUSTED_ACTORS": good}).returncode, 0)
@@ -2965,11 +2974,12 @@ class JobStartedCheckTests(unittest.TestCase):
                     self.assertIn("went on", r.stdout)
 
     def test_the_build_refuses_an_apps_bot_on_a_profile_without_port_isolation(self):  # review rvbac57da5cbd39d1f 1
-        default = re.search(r'^TRUSTED_ACTORS="\$\{TRUSTED_ACTORS:-([^"}]*)\}"$', self.image, re.M).group(1)
+        # The image has no default list since v2.19.12; the list home's builds used (two Apps' bots among users) stays a case.
+        home = "Cazy00 MontaDev-sys workspace-executor-2eaa[bot] workspace-worker-9081[bot]"
         get = "profile device get ci-pool-build eth0 security.port_isolation"
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "ci-pool-accepted-writers")  # missing: no writer
-            for actors in (default, "Cazy00 workspace-executor-2eaa[bot]", "cazy00 Workspace-Worker-9081[BOT]"):
+            for actors in (home, "Cazy00 workspace-executor-2eaa[bot]", "cazy00 Workspace-Worker-9081[BOT]"):
                 for isolation in ("", "false", "1", "TRUE", "true ", None):
                     with self.subTest(actors=actors, isolation=isolation):
                         r, calls = self.run_host_part(d, path, isolation=isolation, tail='echo "went on"\n', actors=actors)

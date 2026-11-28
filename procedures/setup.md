@@ -45,7 +45,7 @@ The runner is **not adopted**: unattended mode needs what POLICY § 8 *Runner re
 
 ## Channels
 
-A new project may follow a release channel from the start (v2.19.0): `bin/wf-adopt` still writes a pin, and the second opt-in step, `bin/wf-upgrade --project . --to-channel stable --key ed25519:… --apply`, replaces it with `workflow.channel` and `workflow.channel_key` and swaps `wf-ci.yml` and `wf-status.yml` for the thin callers of the shared gate (`operate.md`, *Channels*). On the host, `bin/wf-install --channel stable --key ed25519:…` installs the revision once for every session. The project keeps a pin (a hold) until it opts in. `wf next` names the channel and the revision the project runs, and the `wf resolved` check run records it on each judged commit. `bin/wf-adopt --checkpoint notice` scaffolds the agent-merges checkpoint; a `notice` project **needs a host merge gate** that requires an independent review of workflow and enforcement paths, and without one it keeps `milestone`.
+Release channels are unsupported since 2026-11-24 (v2.19.12): the release broker that signed their records was retired, so a channel resolves to nothing (`operate.md`, *Channels*). A new project keeps the pin `bin/wf-adopt` writes and moves it with `bin/wf-upgrade --project .`; don't run `--to-channel` or `wf-install --channel`. `bin/wf-adopt --checkpoint notice` scaffolds the agent-merges checkpoint; a `notice` project **needs a host merge gate** that requires an independent review of workflow and enforcement paths, and without one it keeps `milestone`.
 
 ## Shared project
 
